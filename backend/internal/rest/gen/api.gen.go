@@ -44,11 +44,11 @@ type FreelanceProfile struct {
 	Bio             *string            `json:"bio,omitempty"`
 	BioShort        *string            `json:"bioShort,omitempty"`
 	CreatedAt       time.Time          `json:"createdAt"`
+	Id              openapi_types.UUID `json:"id"`
 	OrdersCompleted int64              `json:"ordersCompleted"`
 	RatingAvg       float64            `json:"ratingAvg"`
 	RatingCount     int64              `json:"ratingCount"`
 	UpdatedAt       time.Time          `json:"updatedAt"`
-	UserId          openapi_types.UUID `json:"userId"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -57,12 +57,22 @@ type LoginRequest struct {
 	Password *string `json:"password,omitempty" validate:"required,max=72"`
 }
 
+// PublicUserProfile defines model for PublicUserProfile.
+type PublicUserProfile struct {
+	ClientRatingAvg   *float64           `json:"clientRatingAvg,omitempty"`
+	ClientRatingCount int64              `json:"clientRatingCount"`
+	DisplayName       string             `json:"displayName"`
+	FreelanceProfile  *FreelanceProfile  `json:"freelanceProfile,omitempty"`
+	Id                openapi_types.UUID `json:"id"`
+	Username          string             `json:"username"`
+}
+
 // SignupRequest defines model for SignupRequest.
 type SignupRequest struct {
 	DisplayName string  `json:"displayName" validate:"required,max=256"`
 	Email       string  `json:"email" validate:"required,email,max=256"`
 	Password    *string `json:"password,omitempty" validate:"required,min=8,max=72"`
-	Username    *string `json:"username,omitempty" validate:"omitempty,min=3,max=32"`
+	Username    string  `json:"username" validate:"required,min=3,max=32"`
 }
 
 // UpdateUserProfileRequest defines model for UpdateUserProfileRequest.
@@ -91,12 +101,15 @@ type UserProfile struct {
 	ClientRatingAvg   *float64           `json:"clientRatingAvg,omitempty"`
 	ClientRatingCount int64              `json:"clientRatingCount"`
 	DisplayName       string             `json:"displayName"`
-	UserId            openapi_types.UUID `json:"userId"`
-	Username          *string            `json:"username,omitempty"`
+	Id                openapi_types.UUID `json:"id"`
+	Username          string             `json:"username"`
 }
 
-// UserId defines model for UserId.
-type UserId = openapi_types.UUID
+// Id defines model for Id.
+type Id = openapi_types.UUID
+
+// WithFreelanceProfile defines model for WithFreelanceProfile.
+type WithFreelanceProfile = bool
 
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
@@ -112,6 +125,18 @@ type NotFound = Error
 
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
+
+// GetUserProfileByUsernameParams defines parameters for GetUserProfileByUsername.
+type GetUserProfileByUsernameParams struct {
+	// WithFreelanceProfile Include the freelancer profile, if the user has one
+	WithFreelanceProfile *WithFreelanceProfile `form:"withFreelanceProfile,omitempty" json:"withFreelanceProfile,omitempty"`
+}
+
+// GetUserProfileParams defines parameters for GetUserProfile.
+type GetUserProfileParams struct {
+	// WithFreelanceProfile Include the freelancer profile, if the user has one
+	WithFreelanceProfile *WithFreelanceProfile `form:"withFreelanceProfile,omitempty" json:"withFreelanceProfile,omitempty"`
+}
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -135,7 +160,7 @@ type ServerInterface interface {
 	Signup(c *gin.Context)
 	// GetUserProfileByUsername Get a public user profile by username
 	// (GET /users/by-username/{username})
-	GetUserProfileByUsername(c *gin.Context, username string)
+	GetUserProfileByUsername(c *gin.Context, username string, params GetUserProfileByUsernameParams)
 	// GetCurrentUser Get the current user
 	// (GET /users/me)
 	GetCurrentUser(c *gin.Context)
@@ -149,11 +174,11 @@ type ServerInterface interface {
 	// (PATCH /users/me/profile)
 	UpdateCurrentUserProfile(c *gin.Context)
 	// GetUserProfile Get a public user profile
-	// (GET /users/{userId})
-	GetUserProfile(c *gin.Context, userId UserId)
+	// (GET /users/{id})
+	GetUserProfile(c *gin.Context, id Id, params GetUserProfileParams)
 	// GetFreelanceProfile Get a freelancer profile
-	// (GET /users/{userId}/freelance-profile)
-	GetFreelanceProfile(c *gin.Context, userId UserId)
+	// (GET /users/{id}/freelance-profile)
+	GetFreelanceProfile(c *gin.Context, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -206,6 +231,17 @@ func (siw *ServerInterfaceWrapper) GetUserProfileByUsername(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUserProfileByUsernameParams
+
+	// ------------- Optional query parameter "withFreelanceProfile" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "withFreelanceProfile", c.Request.URL.Query(), &params.WithFreelanceProfile, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter withFreelanceProfile: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -213,7 +249,7 @@ func (siw *ServerInterfaceWrapper) GetUserProfileByUsername(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetUserProfileByUsername(c, username)
+	siw.Handler.GetUserProfileByUsername(c, username, params)
 }
 
 // GetCurrentUser operation middleware
@@ -274,12 +310,23 @@ func (siw *ServerInterfaceWrapper) GetUserProfile(c *gin.Context) {
 	var err error
 	_ = err
 
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
+	// ------------- Path parameter "id" -------------
+	var id Id
 
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", c.Param("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter userId: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUserProfileParams
+
+	// ------------- Optional query parameter "withFreelanceProfile" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "withFreelanceProfile", c.Request.URL.Query(), &params.WithFreelanceProfile, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter withFreelanceProfile: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -290,7 +337,7 @@ func (siw *ServerInterfaceWrapper) GetUserProfile(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetUserProfile(c, userId)
+	siw.Handler.GetUserProfile(c, id, params)
 }
 
 // GetFreelanceProfile operation middleware
@@ -299,12 +346,12 @@ func (siw *ServerInterfaceWrapper) GetFreelanceProfile(c *gin.Context) {
 	var err error
 	_ = err
 
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
+	// ------------- Path parameter "id" -------------
+	var id Id
 
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", c.Param("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter userId: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -315,7 +362,7 @@ func (siw *ServerInterfaceWrapper) GetFreelanceProfile(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetFreelanceProfile(c, userId)
+	siw.Handler.GetFreelanceProfile(c, id)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -351,8 +398,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PATCH(options.BaseURL+"/users/me/profile", wrapper.UpdateCurrentUserProfile)
 	router.DELETE(options.BaseURL+"/users/me/freelance-profile", wrapper.DeleteCurrentFreelanceProfile)
 	router.PUT(options.BaseURL+"/users/me/freelance-profile", wrapper.UpsertCurrentFreelanceProfile)
-	router.GET(options.BaseURL+"/users/:userId", wrapper.GetUserProfile)
-	router.GET(options.BaseURL+"/users/:userId/freelance-profile", wrapper.GetFreelanceProfile)
+	router.GET(options.BaseURL+"/users/:id", wrapper.GetUserProfile)
+	router.GET(options.BaseURL+"/users/:id/freelance-profile", wrapper.GetFreelanceProfile)
 	router.GET(options.BaseURL+"/users/by-username/:username", wrapper.GetUserProfileByUsername)
 }
 
@@ -502,13 +549,14 @@ func (response SignupdefaultJSONResponse) VisitSignupResponse(w http.ResponseWri
 
 type GetUserProfileByUsernameRequestObject struct {
 	Username string `json:"username"`
+	Params   GetUserProfileByUsernameParams
 }
 
 type GetUserProfileByUsernameResponseObject interface {
 	VisitGetUserProfileByUsernameResponse(w http.ResponseWriter) error
 }
 
-type GetUserProfileByUsername200JSONResponse UserProfile
+type GetUserProfileByUsername200JSONResponse PublicUserProfile
 
 func (response GetUserProfileByUsername200JSONResponse) VisitGetUserProfileByUsernameResponse(w http.ResponseWriter) error {
 
@@ -814,14 +862,15 @@ func (response UpdateCurrentUserProfiledefaultJSONResponse) VisitUpdateCurrentUs
 }
 
 type GetUserProfileRequestObject struct {
-	UserId UserId `json:"userId"`
+	Id     Id `json:"id"`
+	Params GetUserProfileParams
 }
 
 type GetUserProfileResponseObject interface {
 	VisitGetUserProfileResponse(w http.ResponseWriter) error
 }
 
-type GetUserProfile200JSONResponse UserProfile
+type GetUserProfile200JSONResponse PublicUserProfile
 
 func (response GetUserProfile200JSONResponse) VisitGetUserProfileResponse(w http.ResponseWriter) error {
 
@@ -881,7 +930,7 @@ func (response GetUserProfiledefaultJSONResponse) VisitGetUserProfileResponse(w 
 }
 
 type GetFreelanceProfileRequestObject struct {
-	UserId UserId `json:"userId"`
+	Id Id `json:"id"`
 }
 
 type GetFreelanceProfileResponseObject interface {
@@ -971,10 +1020,10 @@ type StrictServerInterface interface {
 	// (PATCH /users/me/profile)
 	UpdateCurrentUserProfile(ctx context.Context, request UpdateCurrentUserProfileRequestObject) (UpdateCurrentUserProfileResponseObject, error)
 	// GetUserProfile Get a public user profile
-	// (GET /users/{userId})
+	// (GET /users/{id})
 	GetUserProfile(ctx context.Context, request GetUserProfileRequestObject) (GetUserProfileResponseObject, error)
 	// GetFreelanceProfile Get a freelancer profile
-	// (GET /users/{userId}/freelance-profile)
+	// (GET /users/{id}/freelance-profile)
 	GetFreelanceProfile(ctx context.Context, request GetFreelanceProfileRequestObject) (GetFreelanceProfileResponseObject, error)
 }
 
@@ -1098,10 +1147,11 @@ func (sh *strictHandler) Signup(ctx *gin.Context) {
 }
 
 // GetUserProfileByUsername operation middleware
-func (sh *strictHandler) GetUserProfileByUsername(ctx *gin.Context, username string) {
+func (sh *strictHandler) GetUserProfileByUsername(ctx *gin.Context, username string, params GetUserProfileByUsernameParams) {
 	var request GetUserProfileByUsernameRequestObject
 
 	request.Username = username
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.GetUserProfileByUsername(ctx, request.(GetUserProfileByUsernameRequestObject))
@@ -1234,10 +1284,11 @@ func (sh *strictHandler) UpdateCurrentUserProfile(ctx *gin.Context) {
 }
 
 // GetUserProfile operation middleware
-func (sh *strictHandler) GetUserProfile(ctx *gin.Context, userId UserId) {
+func (sh *strictHandler) GetUserProfile(ctx *gin.Context, id Id, params GetUserProfileParams) {
 	var request GetUserProfileRequestObject
 
-	request.UserId = userId
+	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.GetUserProfile(ctx, request.(GetUserProfileRequestObject))
@@ -1260,10 +1311,10 @@ func (sh *strictHandler) GetUserProfile(ctx *gin.Context, userId UserId) {
 }
 
 // GetFreelanceProfile operation middleware
-func (sh *strictHandler) GetFreelanceProfile(ctx *gin.Context, userId UserId) {
+func (sh *strictHandler) GetFreelanceProfile(ctx *gin.Context, id Id) {
 	var request GetFreelanceProfileRequestObject
 
-	request.UserId = userId
+	request.Id = id
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.GetFreelanceProfile(ctx, request.(GetFreelanceProfileRequestObject))

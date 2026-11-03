@@ -153,21 +153,23 @@ paths:
         default:
           $ref: '#/components/responses/InternalError'
 
-  /users/{userId}:
+  /users/{id}:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Id'
     get:
       tags: [users]
       summary: Get a public user profile
       operationId: getUserProfile
       security: []
+      parameters:
+        - $ref: '#/components/parameters/WithFreelanceProfile'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserProfile'
+                $ref: '#/components/schemas/PublicUserProfile'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -175,9 +177,9 @@ paths:
         default:
           $ref: '#/components/responses/InternalError'
 
-  /users/{userId}/freelance-profile:
+  /users/{id}/freelance-profile:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/Id'
     get:
       tags: [freelance-profiles]
       summary: Get a freelancer profile
@@ -209,13 +211,15 @@ paths:
       summary: Get a public user profile by username
       operationId: getUserProfileByUsername
       security: []
+      parameters:
+        - $ref: '#/components/parameters/WithFreelanceProfile'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserProfile'
+                $ref: '#/components/schemas/PublicUserProfile'
         '404':
           $ref: '#/components/responses/NotFound'
         default:
@@ -229,13 +233,21 @@ components:
       bearerFormat: JWT
 
   parameters:
-    UserId:
-      name: userId
+    Id:
+      name: id
       in: path
       required: true
       schema:
         type: string
         format: uuid
+    WithFreelanceProfile:
+      name: withFreelanceProfile
+      in: query
+      required: false
+      description: Include the freelancer profile, if the user has one
+      schema:
+        type: boolean
+        default: false
 
   schemas:
     User:
@@ -258,14 +270,13 @@ components:
 
     UserProfile:
       type: object
-      required: [userId, displayName, clientRatingCount]
+      required: [id, username, displayName, clientRatingCount]
       properties:
-        userId:
+        id:
           type: string
           format: uuid
         username:
           type: string
-          nullable: true
         displayName:
           type: string
         clientRatingAvg:
@@ -276,11 +287,19 @@ components:
           type: integer
           format: int64
 
+    PublicUserProfile:
+      allOf:
+        - $ref: '#/components/schemas/UserProfile'
+        - type: object
+          properties:
+            freelanceProfile:
+              $ref: '#/components/schemas/FreelanceProfile'
+
     FreelanceProfile:
       type: object
-      required: [userId, ratingAvg, ratingCount, ordersCompleted, createdAt, updatedAt]
+      required: [id, ratingAvg, ratingCount, ordersCompleted, createdAt, updatedAt]
       properties:
-        userId:
+        id:
           type: string
           format: uuid
         bioShort:
@@ -307,7 +326,7 @@ components:
 
     SignupRequest:
       type: object
-      required: [email, password, displayName]
+      required: [email, password, displayName, username]
       properties:
         email:
           type: string
@@ -327,7 +346,7 @@ components:
         username:
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=3,max=32
+            validate: required,min=3,max=32
 
     LoginRequest:
       type: object

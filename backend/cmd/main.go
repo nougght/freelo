@@ -1,36 +1,49 @@
 package main
 
 import (
+	"backend/internal/config"
+	"backend/internal/repository"
 	"backend/internal/rest"
-	"backend/internal/rest/gen"
+	"backend/internal/service"
+	"context"
+	"errors"
 	"log"
 	"net/http"
-
-	"github.com/gin-gonic/gin"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
 func main() {
-	r := gin.New()
-	r.Use(gin.Recovery(), gin.Logger(), ErrorsToJSON())
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	r.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{
-		Options: openapi3filter.Options{AuthenticationFunc: authFunc},
-	}))
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("load config: %v", err)
+	}
 
-	srv := rest.NewServer(workoutSvc, userSvc)
+	pool, err := repository.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("connect to database: %v", err)
+	}
+	defer pool.Close()
 
-	strict := api.NewStrictHandler(srv, []api.StrictMiddlewareFunc{
-		LogOperation,
-	})
+	services := service.New(cfg, repository.New(pool))
+	server := rest.NewServer(cfg, services)
 
-	gen.RegisterHandlersWithOptions(r, strict, api.GinServerOptions{
-		// ошибки разбора path и query параметров
-		ErrorHandler: func(c *gin.Context, err error, status int) {
-			c.JSON(status, gin.H{"error": err.Error()})
-		},
-	})
+	go func() {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("listen: %v", err)
+		}
+	}()
 
-	r.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) }) // ручные роуты рядом
+	<-ctx.Done()
 
-	log.Fatal(r.Run(":8080"))
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown: %v", err)
+	}
 }

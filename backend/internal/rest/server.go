@@ -25,22 +25,23 @@ func NewServer(cfg *config.Config, services *service.Services) *http.Server {
 	handler := newHandler(cfg, services)
 	api := r.Group("/api/v1")
 
-	strict := gen.NewStrictHandler(handler,
+	strict := gen.NewStrictHandlerWithOptions(handler,
 		[]gen.StrictMiddlewareFunc{
-			//LogOperation,
+			authMiddleware(services.Auth),
 		},
+		strictOptions(),
 	)
 
 	gen.RegisterHandlersWithOptions(api, strict,
 		gen.GinServerOptions{
-			//ErrorHandler: func(c *gin.Context, err error, status int) {
-			//   c.JSON(status, gin.H{"error": err.Error()})
-			//},
+			ErrorHandler: func(c *gin.Context, err error, _ int) {
+				invalidRequest(c, err)
+			},
 		},
 	)
 
 	server := http.Server{
-		Addr:    fmt.Sprintf(":%s", "8878"),
+		Addr:    fmt.Sprintf(":%s", cfg.HTTPPort),
 		Handler: r.Handler(),
 	}
 	log.Println(server.Addr)
