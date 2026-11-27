@@ -53,3 +53,19 @@ func toFreelanceProfile(p domain.FreelanceProfile) gen.FreelanceProfile {
 		UpdatedAt:       p.UpdatedAt,
 	}
 }
+
+func toListing(value domain.Listing) gen.Listing {
+	return gen.Listing{Id: value.ID, OwnerId: value.OwnerID, Title: value.Title, Description: value.Description, Amount: value.Amount, Status: value.Status}
+}
+
+func toOffer(value domain.Offer) gen.Offer {
+	return gen.Offer{Id: value.ID, OrderId: value.OrderID, FreelancerId: value.FreelancerID, Message: value.Message, Amount: value.Amount, Status: value.Status}
+}
+
+func toDeal(value domain.Deal) gen.Deal {
+	return gen.Deal{Id: value.ID, CustomerId: value.CustomerID, FreelancerId: value.FreelancerID, Title: value.Title, Amount: value.Amount, Status: value.Status, Source: value.Source, Reviewed: value.Reviewed}
+}
+
+func toReview(value domain.Review) gen.Review {
+	return gen.Review{Id: value.ID, DealId: value.DealID, ReviewerId: value.ReviewerID, RecipientId: value.RecipientID, Rating: value.Rating, Comment: value.Comment}
+}

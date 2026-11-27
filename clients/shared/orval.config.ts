@@ -1,4 +1,3 @@
-// packages/shared/orval.config.ts
 import { defineConfig } from 'orval';
 
 export default defineConfig({
@@ -13,13 +12,10 @@ export default defineConfig({
             mock: true,
             clean: true,
             override: {
-                // mutator: { path: 'src/api/mutator.ts', name: 'customFetch' },
+                mutator: { path: 'src/api/fetcher.ts', name: 'apiFetch' },
                 fetch: { includeHttpResponseReturnType: false },
-                query: { useQuery: true, signal: true },
+                query: { signal: true },
                 operations: {
-                    listOrders: {
-                        query: { useInfinite: true, useInfiniteQueryParam: 'cursor' },
-                    },
                     listMessages: {
                         query: { useInfinite: true, useInfiniteQueryParam: 'cursor' },
                     },
@@ -27,9 +23,4 @@ export default defineConfig({
             },
         },
     },
-    // опционально: zod-схемы из той же спеки для форм
-    // apiZod: {
-    //     input: { target: '../../api/openapi.yaml' },
-    //     output: { mode: 'tags-split', target: 'src/api/generated/zod', client: 'zod' },
-    // },
 });

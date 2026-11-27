@@ -1,2 +1,70 @@
+name: freelo
+
+x-database-url: &database-url postgres://freelo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/freelo?sslmode=disable
+
 services:
-  
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: freelo
+      POSTGRES_USER: freelo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "freelo", "-d", "freelo", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+      target: migrate
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: *database-url
+    command: ["up"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+      target: api
+    environment:
+      DATABASE_URL: *database-url
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      HTTP_PORT: "8878"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8878/api/v1/orders"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./clients
+      dockerfile: docker/Dockerfile
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

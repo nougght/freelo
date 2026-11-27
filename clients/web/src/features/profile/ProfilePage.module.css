@@ -1,0 +1,104 @@
+.page {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.avatar {
+  width: 64px;
+  height: 64px;
+}
+
+.avatarFallback {
+  background: var(--placeholder);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.name {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.username {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+
+.headline {
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--body);
+  margin-top: 8px;
+}
+
+.since {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  margin-top: 8px;
+}
+
+.cta {
+  min-height: 44px;
+  align-self: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.bio {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+.review {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 16px 40px;
+    gap: 16px;
+  }
+
+}

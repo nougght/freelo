@@ -42,3 +42,15 @@ var (
 func invalidInput(message string) *Error {
 	return NewError(KeyInvalidInput, errors.New(message))
 }
+
+const (
+	KeyResourceNotFound = "resource_not_found"
+	KeyActionForbidden  = "action_forbidden"
+	KeyStateConflict    = "state_conflict"
+)
+
+var (
+	errResourceNotFound = NewError(KeyResourceNotFound, errors.New("requested resource not found"))
+	errActionForbidden  = NewError(KeyActionForbidden, errors.New("this action is unavailable to this user"))
+	errStateConflict    = NewError(KeyStateConflict, errors.New("this action was already taken or is unavailable in the current state"))
+)

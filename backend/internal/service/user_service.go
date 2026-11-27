@@ -41,10 +41,11 @@ type UserService struct {
 	users             UserRepository
 	profiles          UserProfileRepository
 	freelanceProfiles FreelanceProfiles
+	ratings           ProfileRatings
 }
 
-func NewUserService(tx Transactor, users UserRepository, profiles UserProfileRepository, freelanceProfiles FreelanceProfiles) *UserService {
-	return &UserService{tx: tx, users: users, profiles: profiles, freelanceProfiles: freelanceProfiles}
+func NewUserService(tx Transactor, users UserRepository, profiles UserProfileRepository, freelanceProfiles FreelanceProfiles, ratings ProfileRatings) *UserService {
+	return &UserService{tx: tx, users: users, profiles: profiles, freelanceProfiles: freelanceProfiles, ratings: ratings}
 }
 
 type CreateUserInput struct {
@@ -141,6 +142,10 @@ func (s *UserService) GetUserProfileByUsername(ctx context.Context, username str
 }
 
 func (s *UserService) publicProfile(ctx context.Context, profile domain.UserProfile, withFreelanceProfile bool) (PublicUserProfile, error) {
+	profile, err := s.withClientRating(ctx, profile)
+	if err != nil {
+		return PublicUserProfile{}, err
+	}
 	result := PublicUserProfile{Profile: profile}
 	if !withFreelanceProfile {
 		return result, nil
@@ -183,8 +188,10 @@ func (s *UserService) UpdateUserProfile(ctx context.Context, userID uuid.UUID, i
 		return domain.UserProfile{}, ErrUserNotFound
 	case errors.Is(err, repository.ErrUsernameExists):
 		return domain.UserProfile{}, ErrUsernameTaken
+	case err != nil:
+		return domain.UserProfile{}, err
 	}
-	return profile, err
+	return s.withClientRating(ctx, profile)
 }
 
 // the profile is created with the user, so a missing one is an integrity error, not not-found
@@ -193,8 +200,25 @@ func (s *UserService) withProfile(ctx context.Context, user domain.User) (domain
 	if err != nil {
 		return domain.User{}, fmt.Errorf("get profile of user %s: %w", user.ID, err)
 	}
-	user.Profile = profile
-	return user, nil
+	user.Profile, err = s.withClientRating(ctx, profile)
+	return user, err
+}
+
+func (s *UserService) withClientRating(ctx context.Context, profile domain.UserProfile) (domain.UserProfile, error) {
+	rating, err := s.ratings.RatingByRole(ctx, profile.UserID, marketRoleCustomer)
+	if err != nil {
+		return domain.UserProfile{}, err
+	}
+	if rating.Count > 0 {
+		var previousAverage float64
+		if profile.ClientRatingAvg != nil {
+			previousAverage = *profile.ClientRatingAvg
+		}
+		average, count := combineRating(previousAverage, profile.ClientRatingCount, rating)
+		profile.ClientRatingAvg = &average
+		profile.ClientRatingCount = count
+	}
+	return profile, nil
 }
 
 func normalizeDisplayName(name string) (string, error) {

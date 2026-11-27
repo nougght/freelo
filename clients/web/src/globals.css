@@ -1,0 +1,110 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/onest";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/* petrol palette from the mockup, shadcn tokens reference it */
+:root {
+  --radius: 0.75rem;
+
+  --background: #edf0f1;
+  --foreground: #13262b;
+  --card: #fbfcfc;
+  --card-foreground: #13262b;
+  --popover: #fbfcfc;
+  --popover-foreground: #13262b;
+  --primary: #1f5663;
+  --primary-foreground: #ffffff;
+  --secondary: #e4e9ea;
+  --secondary-foreground: #13262b;
+  --muted: #e4e9ea;
+  --muted-foreground: #58686d;
+  --accent: #e4e9ea;
+  --accent-foreground: #13262b;
+  --destructive: #b8521c;
+  --border: #d9e0e2;
+  --input: #c4ced1;
+  --ring: #1f5663;
+
+  --body: #2f4146;
+  --subtle: #6f7f84;
+  --placeholder: #d8e0e2;
+  --success: #1f7a5a;
+  --success-soft: #dcefe6;
+  --success-strong: #185f46;
+  --warning-soft: #f8e3d5;
+  --warning-strong: #87380f;
+  --star: #bd8514;
+}
+
+.dark {
+  --background: #0f1c20;
+  --foreground: #e3ecee;
+  --card: #16272c;
+  --card-foreground: #e3ecee;
+  --popover: #16272c;
+  --popover-foreground: #e3ecee;
+  --primary: #5fb3c4;
+  --primary-foreground: #0b1a1e;
+  --secondary: #1d3136;
+  --secondary-foreground: #e3ecee;
+  --muted: #1d3136;
+  --muted-foreground: #8fa2a7;
+  --accent: #1d3136;
+  --accent-foreground: #e3ecee;
+  --destructive: #f39a64;
+  --border: #24383e;
+  --input: #33494f;
+  --ring: #5fb3c4;
+
+  --body: #bfcdd0;
+  --subtle: #7a8d92;
+  --placeholder: #22363b;
+  --success: #7ed3b0;
+  --success-soft: #173a30;
+  --success-strong: #9fe2c6;
+  --warning-soft: #3a2a20;
+  --warning-strong: #ffb98e;
+  --star: #e6bd62;
+}
+
+@theme inline {
+  --font-sans: "Onest Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}

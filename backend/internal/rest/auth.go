@@ -14,6 +14,9 @@ const userIDKey = "userID"
 
 // operations with `security: []` in openapi.yaml, oapi-codegen does not generate scopes for them
 var publicOperations = map[string]bool{
+	"ListOrders":               true,
+	"ListServices":             true,
+	"GetRating":                true,
 	"Signup":                   true,
 	"Login":                    true,
 	"GetUserProfile":           true,

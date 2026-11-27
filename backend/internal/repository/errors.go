@@ -7,3 +7,5 @@ var (
 	ErrEmailExists    = errors.New("email already exists")
 	ErrUsernameExists = errors.New("username already exists")
 )
+
+var ErrDuplicateAction = errors.New("duplicate action")

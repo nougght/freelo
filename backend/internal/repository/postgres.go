@@ -13,6 +13,11 @@ import (
 const uniqueViolationCode = "23505"
 
 type Repositories struct {
+	Orders            *ListingRepository
+	ServiceListings   *ListingRepository
+	Offers            *OfferRepository
+	Deals             *DealRepository
+	Reviews           *ReviewRepository
 	Transactor        *Transactor
 	Users             *UserRepository
 	UserProfiles      *UserProfileRepository
@@ -22,6 +27,11 @@ type Repositories struct {
 func New(pool *pgxpool.Pool) *Repositories {
 	db := db{pool: pool}
 	return &Repositories{
+		Orders:            &ListingRepository{db: db, table: "orders"},
+		ServiceListings:   &ListingRepository{db: db, table: "service_listings"},
+		Offers:            &OfferRepository{db: db},
+		Deals:             &DealRepository{db: db},
+		Reviews:           &ReviewRepository{db: db},
 		Transactor:        NewTransactor(pool),
 		Users:             NewUserRepository(db),
 		UserProfiles:      NewUserProfileRepository(db),
@@ -76,6 +86,13 @@ func (d db) conn(ctx context.Context) querier {
 		return tx
 	}
 	return d.pool
+}
+
+func collectRows[T any](rows pgx.Rows, err error) ([]T, error) {
+	if err != nil {
+		return nil, err
+	}
+	return pgx.AppendRows(make([]T, 0), rows, pgx.RowToStructByName[T])
 }
 
 func collectOne[T any](rows pgx.Rows, err error) (T, error) {
