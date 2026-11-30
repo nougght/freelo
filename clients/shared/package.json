@@ -1,0 +1,26 @@
+{
+  "name": "@freelo/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./api": "./src/api/index.ts",
+    "./api/mocks": "./src/api/mocks.ts"
+  },
+  "scripts": {
+    "gen:api": "orval --config orval.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.105.0",
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@tanstack/react-query": "^5.105.1",
+    "msw": "^3.0.3",
+    "orval": "^8.46.0",
+    "react": "^19.3.1",
+    "typescript": "~6.0.2"
+  }
+}

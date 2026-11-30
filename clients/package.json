@@ -1,0 +1,14 @@
+{
+  "name": "freelo-clients",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "gen:api": "npm run gen:api -w @freelo/shared",
+    "typecheck": "npm run typecheck --workspaces"
+  }
+}

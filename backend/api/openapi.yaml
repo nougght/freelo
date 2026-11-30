@@ -1,0 +1,879 @@
+openapi: 3.0.3
+servers:
+  - url: 'https://freelo.nought.ru/api/v1'
+info:
+  description: Freelo connects freelancers and clients through orders and services.
+  version: 1.0.0
+  title: Freelo API
+  license:
+    name: Apache 2.0
+    url: 'http://www.apache.org/licenses/LICENSE-2.0.html'
+tags:
+  - name: orders
+    description: Published orders
+  - name: offers
+    description: Offers on published orders
+  - name: service-listings
+    description: Published services and purchases
+  - name: deals
+    description: Deal progress and escrow
+  - name: reviews
+    description: Reviews and ratings
+  - name: auth
+    description: Sign up and log in
+  - name: users
+    description: Operations about user
+  - name: freelance-profiles
+    description: Freelancer profiles
+
+security:
+  - bearerAuth: []
+paths:
+  /orders:
+    get:
+      tags: [orders]
+      summary: List published orders
+      operationId: listOrders
+      security: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Listing'}}
+        default:
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [orders]
+      summary: Publish an order
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateListingRequest'}
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /services:
+    get:
+      tags: [service-listings]
+      summary: List published services
+      operationId: listServices
+      security: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Listing'}}
+        default:
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [service-listings]
+      summary: Publish a service
+      operationId: createService
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateListingRequest'}
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /orders/{id}/offers:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [offers]
+      summary: List all offers for your order or your own offer on another order
+      operationId: listOffers
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Offer'}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [offers]
+      summary: Make an offer on an open order
+      operationId: createOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOfferRequest'}
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Offer'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /offers/{id}/accept:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [offers]
+      summary: Accept an offer and create an order deal
+      operationId: acceptOffer
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /services/{id}/buy:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [service-listings]
+      summary: Create a deal for a service
+      operationId: buyService
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /deals:
+    get:
+      tags: [deals]
+      summary: List your deals
+      operationId: listDeals
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Deal'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /users/{id}/rating:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [reviews]
+      summary: Get a user rating and received reviews
+      operationId: getRating
+      security: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rating'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /deals/{id}/fund:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [deals]
+      summary: Reserve the deal amount in the simulated escrow as the customer
+      operationId: fundDeal
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /deals/{id}/deliver:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [deals]
+      summary: Submit the work as the freelancer
+      operationId: deliverDeal
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /deals/{id}/release:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [deals]
+      summary: Approve delivery and release the simulated escrow as the customer
+      operationId: releaseDeal
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /deals/{id}/review:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [reviews]
+      summary: Review the other participant after release
+      operationId: reviewDeal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewDealRequest'}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /auth/signup:
+    post:
+      tags: [auth]
+      summary: Register a new user
+      operationId: signup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in with email and password
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /users/me:
+    get:
+      tags: [users]
+      summary: Get the current user
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /users/me/profile:
+    patch:
+      tags: [users]
+      summary: Partially update the current user's profile
+      operationId: updateCurrentUserProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserProfileRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /users/me/freelance-profile:
+    put:
+      tags: [freelance-profiles]
+      summary: Create or replace the current user's freelancer profile
+      operationId: upsertCurrentFreelanceProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertFreelanceProfileRequest'
+      responses:
+        '200':
+          description: Freelancer profile saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreelanceProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [freelance-profiles]
+      summary: Delete the current user's freelancer profile
+      operationId: deleteCurrentFreelanceProfile
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [users]
+      summary: Get a public user profile
+      operationId: getUserProfile
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WithFreelanceProfile'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicUserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}/freelance-profile:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [freelance-profiles]
+      summary: Get a freelancer profile
+      operationId: getFreelanceProfile
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreelanceProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+  /users/by-username/{username}:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [users]
+      summary: Get a public user profile by username
+      operationId: getUserProfileByUsername
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/WithFreelanceProfile'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicUserProfile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    WithFreelanceProfile:
+      name: withFreelanceProfile
+      in: query
+      required: false
+      description: Include the freelancer profile, if the user has one
+      schema:
+        type: boolean
+        default: false
+
+  schemas:
+    Listing:
+      type: object
+      required: [id, ownerId, title, description, amount, status]
+      properties:
+        id: {type: string, format: uuid}
+        ownerId: {type: string, format: uuid}
+        title: {type: string}
+        description: {type: string}
+        amount: {type: integer, format: int64}
+        status: {type: string}
+    Offer:
+      type: object
+      required: [id, orderId, freelancerId, message, amount, status]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        freelancerId: {type: string, format: uuid}
+        message: {type: string}
+        amount: {type: integer, format: int64}
+        status: {type: string}
+    Deal:
+      type: object
+      required: [id, customerId, freelancerId, title, amount, status, source, reviewed]
+      properties:
+        id: {type: string, format: uuid}
+        customerId: {type: string, format: uuid}
+        freelancerId: {type: string, format: uuid}
+        title: {type: string}
+        amount: {type: integer, format: int64}
+        status: {type: string}
+        source: {type: string}
+        reviewed: {type: boolean}
+    Review:
+      type: object
+      required: [id, dealId, reviewerId, recipientId, rating, comment]
+      properties:
+        id: {type: string, format: uuid}
+        dealId: {type: string, format: uuid}
+        reviewerId: {type: string, format: uuid}
+        recipientId: {type: string, format: uuid}
+        rating: {type: integer}
+        comment: {type: string}
+    Rating:
+      type: object
+      required: [average, count, reviews]
+      properties:
+        average: {type: number, format: double}
+        count: {type: integer}
+        reviews: {type: array, items: {$ref: '#/components/schemas/Review'}}
+    CreateListingRequest:
+      type: object
+      required: [title, description, amount]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120, x-oapi-codegen-extra-tags: {validate: "required,max=120"}}
+        description: {type: string, minLength: 1, maxLength: 4000, x-oapi-codegen-extra-tags: {validate: "required,max=4000"}}
+        amount: {type: integer, format: int64, minimum: 1, maximum: 1000000000, x-oapi-codegen-extra-tags: {validate: "min=1,max=1000000000"}}
+    CreateOfferRequest:
+      type: object
+      required: [message, amount]
+      properties:
+        message: {type: string, minLength: 1, maxLength: 2000, x-oapi-codegen-extra-tags: {validate: "required,max=2000"}}
+        amount: {type: integer, format: int64, minimum: 1, maximum: 1000000000, x-oapi-codegen-extra-tags: {validate: "min=1,max=1000000000"}}
+    ReviewDealRequest:
+      type: object
+      required: [rating, comment]
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5, x-oapi-codegen-extra-tags: {validate: "min=1,max=5"}}
+        comment: {type: string, minLength: 1, maxLength: 2000, x-oapi-codegen-extra-tags: {validate: "required,max=2000"}}
+    User:
+      type: object
+      required: [id, email, profile, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    UserProfile:
+      type: object
+      required: [id, username, displayName, clientRatingCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        clientRatingAvg:
+          type: number
+          format: double
+          nullable: true
+        clientRatingCount:
+          type: integer
+          format: int64
+
+    PublicUserProfile:
+      allOf:
+        - $ref: '#/components/schemas/UserProfile'
+        - type: object
+          properties:
+            freelanceProfile:
+              $ref: '#/components/schemas/FreelanceProfile'
+
+    FreelanceProfile:
+      type: object
+      required: [id, ratingAvg, ratingCount, ordersCompleted, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        bioShort:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        ratingAvg:
+          type: number
+          format: double
+        ratingCount:
+          type: integer
+          format: int64
+        ordersCompleted:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SignupRequest:
+      type: object
+      required: [email, password, displayName, username]
+      properties:
+        email:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,email,max=256
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          # bcrypt ignores input beyond 72 bytes
+          x-oapi-codegen-extra-tags:
+            validate: required,min=8,max=72
+        displayName:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=256
+        username:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=3,max=32
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,email,max=256
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          x-oapi-codegen-extra-tags:
+            validate: required,max=72
+
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds
+          example: 3600
+        user:
+          $ref: '#/components/schemas/User'
+
+    UpdateUserProfileRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=256
+        username:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=3,max=32
+
+    UpsertFreelanceProfileRequest:
+      type: object
+      properties:
+        bioShort:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=100
+        bio:
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=5000
+
+    Error:
+      type: object
+      required: [key, message]
+      properties:
+        key:
+          type: string
+          description: Machine-readable error key
+          example: user_not_found
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Email or username already taken
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Internal error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
