@@ -57,7 +57,74 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListDealsUrl = () => {
+export const getRefundDealUrl = (id: string,) => {
+
+
+
+
+  return `/deals/${id}/refund`
+}
+
+export const refundDeal = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<Deal> => {
+
+  return apiFetch<Deal>(getRefundDealUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRefundDealMutationKey = () => ['refundDeal'] as const;
+
+export const getRefundDealMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | Error | NotFoundResponse | ConflictResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refundDeal>>, TError,RefundDealMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refundDeal>>, TError,RefundDealMutationVariables, TContext> => {
+
+const mutationKey = getRefundDealMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refundDeal>>, RefundDealMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  refundDeal(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefundDealMutationResult = NonNullable<Awaited<ReturnType<typeof refundDeal>>>
+
+    export type RefundDealMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | Error | NotFoundResponse | ConflictResponse | InternalErrorResponse>
+    export type RefundDealMutationVariables = {id: string}
+
+    export const useRefundDeal = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | Error | NotFoundResponse | ConflictResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refundDeal>>, TError,RefundDealMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refundDeal>>,
+        TError,
+        RefundDealMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefundDealMutationOptions(options), queryClient);
+    }
+    export const getListDealsUrl = () => {
 
 
 

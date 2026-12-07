@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Freelo",
+    "slug": "freelo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": { "package": "ru.nought.freelo" },
+    "ios": { "bundleIdentifier": "ru.nought.freelo" },
+    "plugins": ["expo-secure-store", ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]]
+  }
+}

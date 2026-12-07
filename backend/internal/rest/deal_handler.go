@@ -46,3 +46,11 @@ func (h *DealHandler) ReleaseDeal(ctx context.Context, request gen.ReleaseDealRe
 	}
 	return gen.ReleaseDeal200JSONResponse(toDeal(result)), nil
 }
+
+func (h *DealHandler) RefundDeal(ctx context.Context, request gen.RefundDealRequestObject) (gen.RefundDealResponseObject, error) {
+	result, err := h.service.RefundDeal(ctx, currentUserID(ctx), request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return gen.RefundDeal200JSONResponse(toDeal(result)), nil
+}

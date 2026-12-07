@@ -13,6 +13,8 @@ import (
 const uniqueViolationCode = "23505"
 
 type Repositories struct {
+	Wallets           *WalletRepository
+	Notifications     *NotificationRepository
 	Orders            *ListingRepository
 	ServiceListings   *ListingRepository
 	Offers            *OfferRepository
@@ -27,6 +29,8 @@ type Repositories struct {
 func New(pool *pgxpool.Pool) *Repositories {
 	db := db{pool: pool}
 	return &Repositories{
+		Wallets:           &WalletRepository{db: db},
+		Notifications:     &NotificationRepository{db: db},
 		Orders:            &ListingRepository{db: db, table: "orders"},
 		ServiceListings:   &ListingRepository{db: db, table: "service_listings"},
 		Offers:            &OfferRepository{db: db},

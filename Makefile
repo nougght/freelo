@@ -1,6 +1,11 @@
 .DEFAULT_GOAL := help
 
-COMPOSE ?= docker compose --project-directory . -f backend/docker/docker-compose.yaml --env-file=./backend/.env
+ENV_FILE ?= .env
+COMPOSE_FILES := -f backend/docker/docker-compose.yaml
+ifeq ($(PROXY),1)
+COMPOSE_FILES += -f backend/docker/docker-compose.proxy.yaml
+endif
+COMPOSE ?= docker compose --project-directory . $(COMPOSE_FILES) --env-file "$(ENV_FILE)"
 GO ?= go
 NPM ?= npm
 GOOSE ?= goose
@@ -10,6 +15,7 @@ MIGRATIONS := backend/internal/repository/migrations
 
 help:
 	@echo "up / down / build - run, stop, or build the Docker stack"
+	@echo "PROXY=1 - attach the web service to the shared Nginx network"
 	@echo "ps / logs / config - inspect status, follow logs, or validate Compose"
 	@echo "migrate / migrate-status - apply or inspect Docker database migrations"
 	@echo "migrate-create NAME=example - create a SQL migration (local goose)"

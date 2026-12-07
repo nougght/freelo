@@ -1,9 +1,9 @@
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
@@ -14,7 +14,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:8878',
+      '/api': {
+        target: loadEnv(mode, import.meta.dirname, 'API_PROXY_TARGET').API_PROXY_TARGET
+          || 'https://freelo.nought.ru',
+        changeOrigin: true,
+      },
     },
   },
-});
+}));

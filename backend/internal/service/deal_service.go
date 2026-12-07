@@ -14,6 +14,7 @@ const (
 	marketDealFunded     = "funded"
 	marketDealDelivered  = "delivered"
 	marketDealReleased   = "released"
+	marketDealRefunded   = "refunded"
 	marketRoleCustomer   = "customer"
 	marketRoleFreelancer = "freelancer"
 )
@@ -36,11 +37,18 @@ type DealReviews interface {
 	ListReviewedDealIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
 }
 
+type DealEscrow interface {
+	Hold(context.Context, domain.Deal) error
+	Settle(context.Context, domain.Deal, bool) error
+}
+
 type DealService struct {
-	tx      Transactor
-	deals   DealRepository
-	orders  DealOrders
-	reviews DealReviews
+	escrow        DealEscrow
+	notifications NotificationWriter
+	tx            Transactor
+	deals         DealRepository
+	orders        DealOrders
+	reviews       DealReviews
 }
 
 func (s *DealService) ListDeals(ctx context.Context, userID uuid.UUID) ([]domain.Deal, error) {
@@ -74,6 +82,10 @@ func (s *DealService) ReleaseDeal(ctx context.Context, userID, dealID uuid.UUID)
 	return s.transitionDeal(ctx, userID, dealID, marketRoleCustomer, marketDealDelivered, marketDealReleased)
 }
 
+func (s *DealService) RefundDeal(ctx context.Context, userID, dealID uuid.UUID) (domain.Deal, error) {
+	return s.transitionDeal(ctx, userID, dealID, marketRoleFreelancer, marketDealFunded, marketDealRefunded)
+}
+
 func (s *DealService) transitionDeal(ctx context.Context, userID, dealID uuid.UUID, actor, from, to string) (domain.Deal, error) {
 	var result domain.Deal
 	err := s.tx.WithinTransaction(ctx, func(ctx context.Context) error {
@@ -94,14 +106,49 @@ func (s *DealService) transitionDeal(ctx context.Context, userID, dealID uuid.UU
 		if deal.Status != from {
 			return errStateConflict
 		}
+		notice, err := s.applyEscrow(ctx, deal, to)
+		if err != nil {
+			return err
+		}
 		result, err = s.deals.SetStatus(ctx, deal.ID, to)
 		if err != nil {
 			return err
 		}
-		if to == marketDealReleased && deal.OrderID != nil {
-			return s.orders.SetStatus(ctx, *deal.OrderID, marketOrderCompleted)
+		if deal.OrderID != nil {
+			switch to {
+			case marketDealReleased:
+				err = s.orders.SetStatus(ctx, *deal.OrderID, marketOrderCompleted)
+			case marketDealRefunded:
+				err = s.orders.SetStatus(ctx, *deal.OrderID, "cancelled")
+			}
+			if err != nil {
+				return err
+			}
 		}
-		return nil
+		recipient := deal.FreelancerID
+		if actor == marketRoleFreelancer {
+			recipient = deal.CustomerID
+		}
+		return s.notifications.Create(ctx, recipient, domain.Notification{ActorID: userID, Kind: notice, Subject: deal.Title, TargetID: deal.ID})
 	})
 	return result, err
+}
+
+func (s *DealService) applyEscrow(ctx context.Context, deal domain.Deal, status string) (string, error) {
+	switch status {
+	case marketDealFunded:
+		err := s.escrow.Hold(ctx, deal)
+		if errors.Is(err, repository.ErrInsufficientBalance) {
+			return "", errInsufficientBalance
+		}
+		return "deal_funded", err
+	case marketDealDelivered:
+		return "deal_delivered", nil
+	case marketDealReleased:
+		return "deal_released", s.escrow.Settle(ctx, deal, false)
+	case marketDealRefunded:
+		return "deal_refunded", s.escrow.Settle(ctx, deal, true)
+	default:
+		return "", errStateConflict
+	}
 }

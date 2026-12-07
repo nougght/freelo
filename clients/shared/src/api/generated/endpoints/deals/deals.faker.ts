@@ -14,6 +14,8 @@ import type {
 } from '../../model';
 
 
+export const getRefundDealResponseMock = (overrideResponse: Partial<Extract<Deal, object>> = {}): Deal => ({id: faker.string.uuid(), customerId: faker.string.uuid(), freelancerId: faker.string.uuid(), title: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.int(), status: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}}), reviewed: faker.datatype.boolean(), ...overrideResponse})
+
 export const getListDealsResponseMock = (): Deal[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), customerId: faker.string.uuid(), freelancerId: faker.string.uuid(), title: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.int(), status: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}}), reviewed: faker.datatype.boolean()})))
 
 export const getFundDealResponseMock = (overrideResponse: Partial<Extract<Deal, object>> = {}): Deal => ({id: faker.string.uuid(), customerId: faker.string.uuid(), freelancerId: faker.string.uuid(), title: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.int(), status: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}}), reviewed: faker.datatype.boolean(), ...overrideResponse})

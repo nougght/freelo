@@ -4,6 +4,7 @@ import "errors"
 
 // error keys returned to the client
 const (
+	KeyInsufficientBalance      = "insufficient_balance"
 	KeyInvalidInput             = "invalid_input"
 	KeyInvalidCredentials       = "invalid_credentials"
 	KeyInvalidToken             = "invalid_token"
@@ -31,6 +32,7 @@ func (e *Error) Unwrap() error {
 }
 
 var (
+	errInsufficientBalance      = NewError(KeyInsufficientBalance, errors.New("insufficient available balance"))
 	ErrUserNotFound             = NewError(KeyUserNotFound, errors.New("user not found"))
 	ErrFreelanceProfileNotFound = NewError(KeyFreelanceProfileNotFound, errors.New("freelance profile not found"))
 	ErrEmailTaken               = NewError(KeyEmailTaken, errors.New("email already taken"))

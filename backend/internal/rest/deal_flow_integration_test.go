@@ -171,6 +171,9 @@ func TestDealFlows(t *testing.T) {
 		t.Fatalf("outsider deals: %+v", outsiderDeals)
 	}
 
+	marketRequest[marketEntity](t, server, customer.AccessToken, "POST", "/wallet/top-ups",
+		marketBody{"amount": 3500, "requestId": uuid.NewString()}, 204)
+
 	for _, deal := range []marketEntity{orderDeal, serviceDeal} {
 		t.Run(deal.Source, func(t *testing.T) {
 			if deal.Status != "pending" || deal.CustomerID != customer.User.ID || deal.FreelancerID != freelancer.User.ID {
@@ -203,6 +206,23 @@ func TestDealFlows(t *testing.T) {
 			review(customer.AccessToken, 5, 409)
 			review(freelancer.AccessToken, 4, 200)
 		})
+	}
+	balance := marketRequest[struct{ Available, Reserved int }](t, server, freelancer.AccessToken, "GET", "/wallet", nil, 200)
+	if balance.Available != 2200 || balance.Reserved != 0 {
+		t.Fatalf("freelancer balance: %+v", balance)
+	}
+	inbox := marketRequest[struct {
+		Items []struct{ Kind, TargetID string }
+	}](t, server, customer.AccessToken, "GET", "/notifications", nil, 200)
+	found := false
+	for _, notification := range inbox.Items {
+		if notification.Kind == "new_offer" && notification.TargetID == order.ID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("order response notification missing: %+v", inbox)
 	}
 	for _, participant := range []struct {
 		account

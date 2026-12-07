@@ -1,0 +1,11 @@
+services:
+  web:
+    networks:
+      default:
+      proxy:
+        aliases:
+          - freelo-web
+
+networks:
+  proxy:
+    external: true

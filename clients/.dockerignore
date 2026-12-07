@@ -3,3 +3,6 @@
 **/.env*
 **/*.tsbuildinfo
 docker/Dockerfile
+
+mobile/**
+!mobile/package.json

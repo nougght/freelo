@@ -11,6 +11,8 @@ import (
 var _ gen.StrictServerInterface = (*Handler)(nil)
 
 type Handler struct {
+	*WalletHandler
+	*NotificationHandler
 	*OrderHandler
 	*OfferHandler
 	*ServiceListingHandler
@@ -24,6 +26,8 @@ type Handler struct {
 func newHandler(cfg *config.Config, services *service.Services) *Handler {
 	base := baseHandler{validate: validator.New(validator.WithRequiredStructEnabled())}
 	return &Handler{
+		WalletHandler:           &WalletHandler{service: services.Wallets},
+		NotificationHandler:     &NotificationHandler{service: services.Notifications},
 		OrderHandler:            &OrderHandler{baseHandler: base, service: services.Orders},
 		OfferHandler:            &OfferHandler{baseHandler: base, service: services.Offers},
 		ServiceListingHandler:   &ServiceListingHandler{baseHandler: base, service: services.ServiceListings},
