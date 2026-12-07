@@ -8,6 +8,7 @@ import { DealsPage } from '@/features/market/DealsPage';
 import { MarketPage } from '@/features/market/MarketPage';
 import { MePage, ProfilePage } from '@/features/profile/ProfilePage';
 import { ProfileSettingsPage } from '@/features/profile/ProfileSettingsPage';
+import { WalletPage } from '@/features/wallet/WalletPage';
 
 export const router = createBrowserRouter([
   {
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
         children: [
           { path: 'me', element: <MePage /> },
           { path: 'deals', element: <DealsPage /> },
+          { path: 'wallet', element: <WalletPage /> },
           { path: 'settings/profile', element: <ProfileSettingsPage /> },
         ],
       },

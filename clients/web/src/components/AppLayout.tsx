@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
+import { NotificationMenu } from '@/components/NotificationMenu';
 import { UserMenu } from '@/components/UserMenu';
 import { Button } from '@/components/ui/button';
 import { useSession } from '@/features/auth/use-session';
@@ -20,10 +21,14 @@ export function AppLayout() {
           <NavLink to={pathname === '/orders' ? '/orders' : '/'} end>Заказы</NavLink>
           <NavLink to="/services">Услуги</NavLink>
           {isAuthenticated && <NavLink to="/deals">Сделки</NavLink>}
+          {isAuthenticated && <NavLink to="/wallet">Кошелёк</NavLink>}
         </nav>
         <div className={styles.right}>
           {isAuthenticated ? (
-            <UserMenu />
+            <>
+              <NotificationMenu />
+              <UserMenu />
+            </>
           ) : (
             <>
               <Button asChild variant="ghost">

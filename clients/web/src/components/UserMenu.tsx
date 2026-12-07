@@ -1,4 +1,4 @@
-import { LogOutIcon, MoonIcon, SettingsIcon, SunIcon, UserIcon } from 'lucide-react';
+import { LogOutIcon, MoonIcon, SettingsIcon, SunIcon, UserIcon, WalletCardsIcon } from 'lucide-react';
 import { useNavigate } from 'react-router';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -42,6 +42,9 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!user} onSelect={() => user && navigate(profilePath(user.profile))}>
           <UserIcon /> Мой профиль
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/wallet')}>
+          <WalletCardsIcon /> Кошелёк
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/settings/profile')}>
           <SettingsIcon /> Настройки профиля
