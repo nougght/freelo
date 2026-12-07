@@ -9,6 +9,10 @@ info:
     name: Apache 2.0
     url: 'http://www.apache.org/licenses/LICENSE-2.0.html'
 tags:
+  - name: wallet
+    description: Test balance and wallet entries
+  - name: notifications
+    description: In-app notifications
   - name: orders
     description: Published orders
   - name: offers
@@ -29,6 +33,137 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /wallet:
+    get:
+      tags: [wallet]
+      operationId: getWallet
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wallet'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /wallet/top-ups:
+    post:
+      tags: [wallet]
+      operationId: topUpWallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TopUpRequest'}
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationInbox'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /notifications/{id}/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationRead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /notifications/read-all:
+    post:
+      tags: [notifications]
+      operationId: markAllNotificationsRead
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/InternalError'
+  /deals/{id}/refund:
+    post:
+      tags: [deals]
+      operationId: refundDeal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '403':
+          description: Action is unavailable to this user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default:
+          $ref: '#/components/responses/InternalError'
   /orders:
     get:
       tags: [orders]
@@ -613,6 +748,49 @@ components:
         default: false
 
   schemas:
+    TopUpRequest:
+      type: object
+      required: [requestId, amount]
+      properties:
+        requestId: {type: string, format: uuid}
+        amount: {type: integer, format: int64, minimum: 1, maximum: 1000000000}
+    Wallet:
+      type: object
+      required: [available, reserved, entries]
+      properties:
+        available: {type: integer, format: int64, minimum: 0}
+        reserved: {type: integer, format: int64, minimum: 0}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/WalletEntry'}
+    WalletEntry:
+      type: object
+      required: [id, kind, amount, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        dealId: {type: string, format: uuid}
+        kind: {type: string, enum: [top_up, hold, release, income, refund]}
+        amount: {type: integer, format: int64, minimum: 1}
+        createdAt: {type: string, format: date-time}
+    NotificationInbox:
+      type: object
+      required: [items, unread]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
+        unread: {type: integer, format: int64, minimum: 0}
+    Notification:
+      type: object
+      required: [id, actorId, kind, subject, targetId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        actorId: {type: string, format: uuid}
+        kind: {type: string, enum: [new_offer, offer_accepted, service_purchased, deal_funded, deal_delivered, deal_released, deal_refunded]}
+        subject: {type: string}
+        targetId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        readAt: {type: string, format: date-time}
     Listing:
       type: object
       required: [id, ownerId, title, description, amount, status]

@@ -4,11 +4,7 @@ export type Catalog = 'orders' | 'services';
 
 export const isMockMode = import.meta.env.VITE_API_MOCKS === 'true';
 
-export const money = new Intl.NumberFormat('ru-RU', {
-  style: 'currency',
-  currency: 'RUB',
-  maximumFractionDigits: 0,
-});
+export { money } from '@freelo/shared/presentation';
 
 export function useMarketAction() {
   const client = useQueryClient();

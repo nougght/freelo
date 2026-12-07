@@ -16,6 +16,66 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for NotificationKind.
+const (
+	DealDelivered    NotificationKind = "deal_delivered"
+	DealFunded       NotificationKind = "deal_funded"
+	DealRefunded     NotificationKind = "deal_refunded"
+	DealReleased     NotificationKind = "deal_released"
+	NewOffer         NotificationKind = "new_offer"
+	OfferAccepted    NotificationKind = "offer_accepted"
+	ServicePurchased NotificationKind = "service_purchased"
+)
+
+// Valid indicates whether the value is a known member of the NotificationKind enum.
+func (e NotificationKind) Valid() bool {
+	switch e {
+	case DealDelivered:
+		return true
+	case DealFunded:
+		return true
+	case DealRefunded:
+		return true
+	case DealReleased:
+		return true
+	case NewOffer:
+		return true
+	case OfferAccepted:
+		return true
+	case ServicePurchased:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WalletEntryKind.
+const (
+	Hold    WalletEntryKind = "hold"
+	Income  WalletEntryKind = "income"
+	Refund  WalletEntryKind = "refund"
+	Release WalletEntryKind = "release"
+	TopUp   WalletEntryKind = "top_up"
+)
+
+// Valid indicates whether the value is a known member of the WalletEntryKind enum.
+func (e WalletEntryKind) Valid() bool {
+	switch e {
+	case Hold:
+		return true
+	case Income:
+		return true
+	case Refund:
+		return true
+	case Release:
+		return true
+	case TopUp:
+		return true
+	default:
+		return false
+	}
+}
+
 // AuthResponse defines model for AuthResponse.
 type AuthResponse struct {
 	AccessToken string `json:"accessToken"`
@@ -92,6 +152,26 @@ type LoginRequest struct {
 	Password *string `json:"password,omitempty" validate:"required,max=72"`
 }
 
+// Notification defines model for Notification.
+type Notification struct {
+	ActorId   openapi_types.UUID `json:"actorId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      NotificationKind   `json:"kind"`
+	ReadAt    *time.Time         `json:"readAt,omitempty"`
+	Subject   string             `json:"subject"`
+	TargetId  openapi_types.UUID `json:"targetId"`
+}
+
+// NotificationKind defines model for Notification.Kind.
+type NotificationKind string
+
+// NotificationInbox defines model for NotificationInbox.
+type NotificationInbox struct {
+	Items  []Notification `json:"items"`
+	Unread int64          `json:"unread"`
+}
+
 // Offer defines model for Offer.
 type Offer struct {
 	Amount       int64              `json:"amount"`
@@ -143,6 +223,12 @@ type SignupRequest struct {
 	Username    string  `json:"username" validate:"required,min=3,max=32"`
 }
 
+// TopUpRequest defines model for TopUpRequest.
+type TopUpRequest struct {
+	Amount    int64              `json:"amount"`
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
 // UpdateUserProfileRequest defines model for UpdateUserProfileRequest.
 type UpdateUserProfileRequest struct {
 	DisplayName *string `json:"displayName,omitempty" validate:"omitempty,min=1,max=256"`
@@ -172,6 +258,25 @@ type UserProfile struct {
 	Id                openapi_types.UUID `json:"id"`
 	Username          string             `json:"username"`
 }
+
+// Wallet defines model for Wallet.
+type Wallet struct {
+	Available int64         `json:"available"`
+	Entries   []WalletEntry `json:"entries"`
+	Reserved  int64         `json:"reserved"`
+}
+
+// WalletEntry defines model for WalletEntry.
+type WalletEntry struct {
+	Amount    int64               `json:"amount"`
+	CreatedAt time.Time           `json:"createdAt"`
+	DealId    *openapi_types.UUID `json:"dealId,omitempty"`
+	Id        openapi_types.UUID  `json:"id"`
+	Kind      WalletEntryKind     `json:"kind"`
+}
+
+// WalletEntryKind defines model for WalletEntry.Kind.
+type WalletEntryKind string
 
 // Id defines model for Id.
 type Id = openapi_types.UUID
@@ -230,6 +335,9 @@ type UpsertCurrentFreelanceProfileJSONRequestBody = UpsertFreelanceProfileReques
 // UpdateCurrentUserProfileJSONRequestBody defines body for UpdateCurrentUserProfile for application/json ContentType.
 type UpdateCurrentUserProfileJSONRequestBody = UpdateUserProfileRequest
 
+// TopUpWalletJSONRequestBody defines body for TopUpWallet for application/json ContentType.
+type TopUpWalletJSONRequestBody = TopUpRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// Login Log in with email and password
@@ -247,12 +355,24 @@ type ServerInterface interface {
 	// FundDeal Reserve the deal amount in the simulated escrow as the customer
 	// (POST /deals/{id}/fund)
 	FundDeal(c *gin.Context, id openapi_types.UUID)
+
+	// (POST /deals/{id}/refund)
+	RefundDeal(c *gin.Context, id openapi_types.UUID)
 	// ReleaseDeal Approve delivery and release the simulated escrow as the customer
 	// (POST /deals/{id}/release)
 	ReleaseDeal(c *gin.Context, id openapi_types.UUID)
 	// ReviewDeal Review the other participant after release
 	// (POST /deals/{id}/review)
 	ReviewDeal(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /notifications)
+	ListNotifications(c *gin.Context)
+
+	// (POST /notifications/read-all)
+	MarkAllNotificationsRead(c *gin.Context)
+
+	// (POST /notifications/{id}/read)
+	MarkNotificationRead(c *gin.Context, id openapi_types.UUID)
 	// AcceptOffer Accept an offer and create an order deal
 	// (POST /offers/{id}/accept)
 	AcceptOffer(c *gin.Context, id openapi_types.UUID)
@@ -301,6 +421,12 @@ type ServerInterface interface {
 	// GetRating Get a user rating and received reviews
 	// (GET /users/{id}/rating)
 	GetRating(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /wallet)
+	GetWallet(c *gin.Context)
+
+	// (POST /wallet/top-ups)
+	TopUpWallet(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -401,6 +527,31 @@ func (siw *ServerInterfaceWrapper) FundDeal(c *gin.Context) {
 	siw.Handler.FundDeal(c, id)
 }
 
+// RefundDeal operation middleware
+func (siw *ServerInterfaceWrapper) RefundDeal(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RefundDeal(c, id)
+}
+
 // ReleaseDeal operation middleware
 func (siw *ServerInterfaceWrapper) ReleaseDeal(c *gin.Context) {
 
@@ -449,6 +600,57 @@ func (siw *ServerInterfaceWrapper) ReviewDeal(c *gin.Context) {
 	}
 
 	siw.Handler.ReviewDeal(c, id)
+}
+
+// ListNotifications operation middleware
+func (siw *ServerInterfaceWrapper) ListNotifications(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListNotifications(c)
+}
+
+// MarkAllNotificationsRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkAllNotificationsRead(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MarkAllNotificationsRead(c)
+}
+
+// MarkNotificationRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkNotificationRead(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MarkNotificationRead(c, id)
 }
 
 // AcceptOffer operation middleware
@@ -777,6 +979,32 @@ func (siw *ServerInterfaceWrapper) GetRating(c *gin.Context) {
 	siw.Handler.GetRating(c, id)
 }
 
+// GetWallet operation middleware
+func (siw *ServerInterfaceWrapper) GetWallet(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetWallet(c)
+}
+
+// TopUpWallet operation middleware
+func (siw *ServerInterfaceWrapper) TopUpWallet(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.TopUpWallet(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -804,6 +1032,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.GET(options.BaseURL+"/wallet", wrapper.GetWallet)
+	router.POST(options.BaseURL+"/wallet/top-ups", wrapper.TopUpWallet)
+	router.GET(options.BaseURL+"/notifications", wrapper.ListNotifications)
+	router.POST(options.BaseURL+"/notifications/:id/read", wrapper.MarkNotificationRead)
+	router.POST(options.BaseURL+"/notifications/read-all", wrapper.MarkAllNotificationsRead)
+	router.POST(options.BaseURL+"/deals/:id/refund", wrapper.RefundDeal)
 	router.GET(options.BaseURL+"/orders", wrapper.ListOrders)
 	router.POST(options.BaseURL+"/orders", wrapper.CreateOrder)
 	router.GET(options.BaseURL+"/services", wrapper.ListServices)
@@ -1243,6 +1477,115 @@ func (response FundDealdefaultJSONResponse) VisitFundDealResponse(w http.Respons
 	return err
 }
 
+type RefundDealRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RefundDealResponseObject interface {
+	VisitRefundDealResponse(w http.ResponseWriter) error
+}
+
+type RefundDeal200JSONResponse Deal
+
+func (response RefundDeal200JSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefundDeal400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RefundDeal400JSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefundDeal401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RefundDeal401JSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefundDeal403JSONResponse Error
+
+func (response RefundDeal403JSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefundDeal404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RefundDeal404JSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefundDeal409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RefundDeal409JSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefundDealdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefundDealdefaultJSONResponse) VisitRefundDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReleaseDealRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -1451,6 +1794,277 @@ type ReviewDealdefaultJSONResponse struct {
 }
 
 func (response ReviewDealdefaultJSONResponse) VisitReviewDealResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationsRequestObject struct {
+}
+
+type ListNotificationsResponseObject interface {
+	VisitListNotificationsResponse(w http.ResponseWriter) error
+}
+
+type ListNotifications200JSONResponse NotificationInbox
+
+func (response ListNotifications200JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListNotifications400JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListNotifications401JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListNotifications404JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ListNotifications409JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListNotificationsdefaultJSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsReadRequestObject struct {
+}
+
+type MarkAllNotificationsReadResponseObject interface {
+	VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error
+}
+
+type MarkAllNotificationsRead204Response struct {
+}
+
+func (response MarkAllNotificationsRead204Response) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type MarkAllNotificationsRead400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MarkAllNotificationsRead400JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsRead401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MarkAllNotificationsRead401JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsRead404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MarkAllNotificationsRead404JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsRead409JSONResponse struct{ ConflictJSONResponse }
+
+func (response MarkAllNotificationsRead409JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsReaddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MarkAllNotificationsReaddefaultJSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationReadRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type MarkNotificationReadResponseObject interface {
+	VisitMarkNotificationReadResponse(w http.ResponseWriter) error
+}
+
+type MarkNotificationRead204Response struct {
+}
+
+func (response MarkNotificationRead204Response) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type MarkNotificationRead400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MarkNotificationRead400JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MarkNotificationRead401JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MarkNotificationRead404JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead409JSONResponse struct{ ConflictJSONResponse }
+
+func (response MarkNotificationRead409JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationReaddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response MarkNotificationReaddefaultJSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -2597,6 +3211,189 @@ func (response GetRatingdefaultJSONResponse) VisitGetRatingResponse(w http.Respo
 	return err
 }
 
+type GetWalletRequestObject struct {
+}
+
+type GetWalletResponseObject interface {
+	VisitGetWalletResponse(w http.ResponseWriter) error
+}
+
+type GetWallet200JSONResponse Wallet
+
+func (response GetWallet200JSONResponse) VisitGetWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWallet400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetWallet400JSONResponse) VisitGetWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWallet401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetWallet401JSONResponse) VisitGetWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWallet404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWallet404JSONResponse) VisitGetWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWallet409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetWallet409JSONResponse) VisitGetWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWalletdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWalletdefaultJSONResponse) VisitGetWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TopUpWalletRequestObject struct {
+	Body *TopUpWalletJSONRequestBody
+}
+
+type TopUpWalletResponseObject interface {
+	VisitTopUpWalletResponse(w http.ResponseWriter) error
+}
+
+type TopUpWallet204Response struct {
+}
+
+func (response TopUpWallet204Response) VisitTopUpWalletResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TopUpWallet400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response TopUpWallet400JSONResponse) VisitTopUpWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TopUpWallet401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response TopUpWallet401JSONResponse) VisitTopUpWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TopUpWallet404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response TopUpWallet404JSONResponse) VisitTopUpWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TopUpWallet409JSONResponse struct{ ConflictJSONResponse }
+
+func (response TopUpWallet409JSONResponse) VisitTopUpWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TopUpWalletdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TopUpWalletdefaultJSONResponse) VisitTopUpWalletResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// Login Log in with email and password
@@ -2614,12 +3411,24 @@ type StrictServerInterface interface {
 	// FundDeal Reserve the deal amount in the simulated escrow as the customer
 	// (POST /deals/{id}/fund)
 	FundDeal(ctx context.Context, request FundDealRequestObject) (FundDealResponseObject, error)
+
+	// (POST /deals/{id}/refund)
+	RefundDeal(ctx context.Context, request RefundDealRequestObject) (RefundDealResponseObject, error)
 	// ReleaseDeal Approve delivery and release the simulated escrow as the customer
 	// (POST /deals/{id}/release)
 	ReleaseDeal(ctx context.Context, request ReleaseDealRequestObject) (ReleaseDealResponseObject, error)
 	// ReviewDeal Review the other participant after release
 	// (POST /deals/{id}/review)
 	ReviewDeal(ctx context.Context, request ReviewDealRequestObject) (ReviewDealResponseObject, error)
+
+	// (GET /notifications)
+	ListNotifications(ctx context.Context, request ListNotificationsRequestObject) (ListNotificationsResponseObject, error)
+
+	// (POST /notifications/read-all)
+	MarkAllNotificationsRead(ctx context.Context, request MarkAllNotificationsReadRequestObject) (MarkAllNotificationsReadResponseObject, error)
+
+	// (POST /notifications/{id}/read)
+	MarkNotificationRead(ctx context.Context, request MarkNotificationReadRequestObject) (MarkNotificationReadResponseObject, error)
 	// AcceptOffer Accept an offer and create an order deal
 	// (POST /offers/{id}/accept)
 	AcceptOffer(ctx context.Context, request AcceptOfferRequestObject) (AcceptOfferResponseObject, error)
@@ -2668,6 +3477,12 @@ type StrictServerInterface interface {
 	// GetRating Get a user rating and received reviews
 	// (GET /users/{id}/rating)
 	GetRating(ctx context.Context, request GetRatingRequestObject) (GetRatingResponseObject, error)
+
+	// (GET /wallet)
+	GetWallet(ctx context.Context, request GetWalletRequestObject) (GetWalletResponseObject, error)
+
+	// (POST /wallet/top-ups)
+	TopUpWallet(ctx context.Context, request TopUpWalletRequestObject) (TopUpWalletResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx *gin.Context, request any) (any, error)
@@ -2865,6 +3680,32 @@ func (sh *strictHandler) FundDeal(ctx *gin.Context, id openapi_types.UUID) {
 	}
 }
 
+// RefundDeal operation middleware
+func (sh *strictHandler) RefundDeal(ctx *gin.Context, id openapi_types.UUID) {
+	var request RefundDealRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.RefundDeal(ctx, request.(RefundDealRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefundDeal")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RefundDealResponseObject); ok {
+		if err := validResponse.VisitRefundDealResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReleaseDeal operation middleware
 func (sh *strictHandler) ReleaseDeal(ctx *gin.Context, id openapi_types.UUID) {
 	var request ReleaseDealRequestObject
@@ -2917,6 +3758,80 @@ func (sh *strictHandler) ReviewDeal(ctx *gin.Context, id openapi_types.UUID) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReviewDealResponseObject); ok {
 		if err := validResponse.VisitReviewDealResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotifications operation middleware
+func (sh *strictHandler) ListNotifications(ctx *gin.Context) {
+	var request ListNotificationsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListNotifications(ctx, request.(ListNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotifications")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListNotificationsResponseObject); ok {
+		if err := validResponse.VisitListNotificationsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkAllNotificationsRead operation middleware
+func (sh *strictHandler) MarkAllNotificationsRead(ctx *gin.Context) {
+	var request MarkAllNotificationsReadRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.MarkAllNotificationsRead(ctx, request.(MarkAllNotificationsReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkAllNotificationsRead")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(MarkAllNotificationsReadResponseObject); ok {
+		if err := validResponse.VisitMarkAllNotificationsReadResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkNotificationRead operation middleware
+func (sh *strictHandler) MarkNotificationRead(ctx *gin.Context, id openapi_types.UUID) {
+	var request MarkNotificationReadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.MarkNotificationRead(ctx, request.(MarkNotificationReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkNotificationRead")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(MarkNotificationReadResponseObject); ok {
+		if err := validResponse.VisitMarkNotificationReadResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -3354,6 +4269,61 @@ func (sh *strictHandler) GetRating(ctx *gin.Context, id openapi_types.UUID) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetRatingResponseObject); ok {
 		if err := validResponse.VisitGetRatingResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWallet operation middleware
+func (sh *strictHandler) GetWallet(ctx *gin.Context) {
+	var request GetWalletRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWallet(ctx, request.(GetWalletRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWallet")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetWalletResponseObject); ok {
+		if err := validResponse.VisitGetWalletResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TopUpWallet operation middleware
+func (sh *strictHandler) TopUpWallet(ctx *gin.Context) {
+	var request TopUpWalletRequestObject
+
+	var body TopUpWalletJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.TopUpWallet(ctx, request.(TopUpWalletRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TopUpWallet")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(TopUpWalletResponseObject); ok {
+		if err := validResponse.VisitTopUpWalletResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

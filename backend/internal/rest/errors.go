@@ -13,6 +13,7 @@ import (
 const keyInternalError = "internal_error"
 
 var errorStatuses = map[string]int{
+	service.KeyInsufficientBalance:      http.StatusConflict,
 	service.KeyResourceNotFound:         http.StatusNotFound,
 	service.KeyActionForbidden:          http.StatusForbidden,
 	service.KeyStateConflict:            http.StatusConflict,

@@ -22,11 +22,24 @@ import {
   getDeliverDealResponseMock,
   getFundDealResponseMock,
   getListDealsResponseMock,
+  getRefundDealResponseMock,
   getReleaseDealResponseMock
 } from './deals.faker.ts';
 
-export { getListDealsResponseMock, getFundDealResponseMock, getDeliverDealResponseMock, getReleaseDealResponseMock } from './deals.faker.ts';
+export { getRefundDealResponseMock, getListDealsResponseMock, getFundDealResponseMock, getDeliverDealResponseMock, getReleaseDealResponseMock } from './deals.faker.ts';
 
+
+export const getRefundDealMockHandler = (overrideResponse?: Deal | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Deal> | Deal), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/deals/:id/refund', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRefundDealResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 
 export const getListDealsMockHandler = (overrideResponse?: Deal[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Deal[]> | Deal[]), options?: RequestHandlerOptions) => {
   return http.get('*/deals', async (info: Parameters<HttpResponseResolver>[0]) => {
@@ -76,6 +89,7 @@ export const getReleaseDealMockHandler = (overrideResponse?: Deal | ((info: Para
   }, options)
 }
 export const getDealsMock = () => [
+  getRefundDealMockHandler(),
   getListDealsMockHandler(),
   getFundDealMockHandler(),
   getDeliverDealMockHandler(),

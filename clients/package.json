@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "shared",
-    "web"
+    "web",
+    "mobile"
   ],
   "scripts": {
     "dev": "npm run dev -w web",

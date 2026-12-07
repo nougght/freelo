@@ -24,10 +24,11 @@ type OfferOrders interface {
 }
 
 type OfferService struct {
-	tx     Transactor
-	orders OfferOrders
-	offers OfferRepository
-	deals  DealCreator
+	notifications NotificationWriter
+	tx            Transactor
+	orders        OfferOrders
+	offers        OfferRepository
+	deals         DealCreator
 }
 
 func (s *OfferService) ListOffers(ctx context.Context, userID, orderID uuid.UUID) ([]domain.Offer, error) {
@@ -68,7 +69,10 @@ func (s *OfferService) CreateOffer(ctx context.Context, offer domain.Offer) (dom
 		if errors.Is(err, repository.ErrDuplicateAction) {
 			return errStateConflict
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return s.notifications.Create(ctx, order.OwnerID, domain.Notification{ActorID: offer.FreelancerID, Kind: "new_offer", Subject: order.Title, TargetID: order.ID})
 	})
 	return result, err
 }
@@ -109,7 +113,10 @@ func (s *OfferService) AcceptOffer(ctx context.Context, customerID, offerID uuid
 		if err := s.offers.Resolve(ctx, order.ID, offer.ID); err != nil {
 			return err
 		}
-		return s.orders.SetStatus(ctx, order.ID, marketOrderAssigned)
+		if err := s.orders.SetStatus(ctx, order.ID, marketOrderAssigned); err != nil {
+			return err
+		}
+		return s.notifications.Create(ctx, offer.FreelancerID, domain.Notification{ActorID: customerID, Kind: "offer_accepted", Subject: order.Title, TargetID: result.ID})
 	})
 	return result, err
 }

@@ -7,6 +7,7 @@ const messages: Record<string, string> = {
   freelance_profile_not_found: 'Профиль исполнителя не заполнен',
   email_taken: 'Этот email уже зарегистрирован',
   username_taken: 'Это имя пользователя уже занято',
+  insufficient_balance: 'На счёте недостаточно средств',
   invalid_input: 'Проверьте введённые данные',
   resource_not_found: 'Запись не найдена',
   action_forbidden: 'Это действие вам недоступно',

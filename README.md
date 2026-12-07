@@ -35,3 +35,27 @@ Freelo доступен по адресу `http://127.0.0.1:8080`. Nginx раз�
 ```sh
 docker compose --project-directory . -f backend/docker/docker-compose.yaml up --build -d --wait
 ```
+
+## Запуск на freelo.nought.ru
+
+Общий Nginx должен быть подключён к внешней Docker-сети `proxy`. Из корня репозитория запустите:
+
+```sh
+make up PROXY=1
+```
+
+Подключите `backend/docker/freelo-nginx.conf` в `/etc/nginx/conf.d/` общего Nginx, проверьте конфигурацию командой `nginx -t` и перезагрузите её. Для команд управления стеком на сервере также указывайте `PROXY=1`.
+
+## Мобильный клиент
+
+Клиент Expo находится в `clients/mobile` и использует API и типы из `@freelo/shared`.
+
+```sh
+cd clients
+npm ci
+npm run build:android -w @freelo/mobile
+```
+
+Локальная сборка требует JDK 21, Android API 36, Build Tools 36.0.0, NDK 27.1.12297006 и CMake 3.22.1. Укажите путь к SDK в `ANDROID_HOME`. APK сохраняется в `clients/mobile/dist/Freelo.apk` и подписывается отладочным ключом для тестовой установки. Для запуска Metro выполните `npm run start -w @freelo/mobile`.
+
+На экране входа по умолчанию используется `https://freelo.nought.ru`. Для локальной разработки на Android-эмуляторе введите `http://10.0.2.2:8080`.

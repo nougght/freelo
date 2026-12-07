@@ -15,8 +15,10 @@ type ServiceListingRepository interface {
 }
 
 type ServiceListingService struct {
-	listings ServiceListingRepository
-	deals    DealCreator
+	tx            Transactor
+	notifications NotificationWriter
+	listings      ServiceListingRepository
+	deals         DealCreator
 }
 
 func (s *ServiceListingService) ListServices(ctx context.Context) ([]domain.Listing, error) {
@@ -38,14 +40,22 @@ func (s *ServiceListingService) BuyService(ctx context.Context, customerID, serv
 	if listing.OwnerID == customerID {
 		return domain.Deal{}, errActionForbidden
 	}
-	result, err := s.deals.Create(ctx, domain.Deal{
-		CustomerID:   customerID,
-		FreelancerID: listing.OwnerID,
-		Title:        listing.Title,
-		Amount:       listing.Amount,
-	}, &listing.ID)
-	if errors.Is(err, repository.ErrDuplicateAction) {
-		return domain.Deal{}, errStateConflict
-	}
+	var result domain.Deal
+	err = s.tx.WithinTransaction(ctx, func(ctx context.Context) error {
+		var err error
+		result, err = s.deals.Create(ctx, domain.Deal{
+			CustomerID:   customerID,
+			FreelancerID: listing.OwnerID,
+			Title:        listing.Title,
+			Amount:       listing.Amount,
+		}, &listing.ID)
+		if errors.Is(err, repository.ErrDuplicateAction) {
+			return errStateConflict
+		}
+		if err != nil {
+			return err
+		}
+		return s.notifications.Create(ctx, listing.OwnerID, domain.Notification{ActorID: customerID, Kind: "service_purchased", Subject: listing.Title, TargetID: result.ID})
+	})
 	return result, err
 }
