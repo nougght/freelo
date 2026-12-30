@@ -1,11 +1,15 @@
 services:
   web:
+    ports: !override [ ]
     networks:
       default:
       proxy:
         aliases:
           - freelo-web
+          - freelo.nought.ru
 
 networks:
   proxy:
+    name: proxy-net
     external: true
+
